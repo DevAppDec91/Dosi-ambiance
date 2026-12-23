@@ -136,19 +136,26 @@ app.whenReady().then(async () => {
     const r3 = await md.recuperer({ identifiant: ID, motDePasse: MDP, favori: 'LPS annuel', service: 'E0001-36-15', annees: [2026], dossier, log });
     ok(r3.fichier && exportDemande && deconnexions === 2 && await vide(), 'nouvelle récupération : connexion puis déconnexion');
     // 5. favori inexistant : message utile
+    // année pas encore proposée par le portail (2028) : ignorée, l'export porte sur 2026
+    exportDemande = null;
+    const r4 = await md.recuperer({ identifiant: ID, motDePasse: MDP, favori: 'LPS annuel', service: 'E0001-36-15', annees: [2026, 2028], dossier, log });
+    ok(r4.fichier && exportDemande && exportDemande.annees === '2026', 'année absente du portail ignorée, année en cours cochée : ' + (exportDemande && exportDemande.annees));
+    const e5 = await md.recuperer({ identifiant: ID, motDePasse: MDP, favori: 'LPS annuel', service: 'E0001-36-15', annees: [2030], dossier, log }).then(() => null, e => e);
+    ok(e5 && /absente\(s\) du portail/.test(e5.message), 'aucune année disponible : échec explicite (' + (e5 && e5.message) + ')');
+    ok(JSON.stringify(md.anneesParDefaut(new Date(2026, 11, 23))) === '[2026]' && JSON.stringify(md.anneesParDefaut(new Date(2027, 0, 5))) === '[2026,2027]', 'années par défaut : année en cours, plus la précédente de janvier à mars');
     const e3 = await md.recuperer({ identifiant: ID, motDePasse: MDP, favori: 'Autre favori', service: 'E0001-36-15', annees: [2026], dossier, log }).then(() => null, e => e);
     ok(e3 && /favori « Autre favori »/.test(e3.message) && /LPS annuel/.test(e3.message), 'favori absent signalé : ' + (e3 && e3.message));
     // 6. service absent
     const e4 = await md.recuperer({ identifiant: ID, motDePasse: MDP, favori: 'LPS annuel', service: 'E9999', annees: [2026], dossier, log }).then(() => null, e => e);
     ok(e4 && /service « E9999 » absent/.test(e4.message), 'service absent signalé : ' + (e4 && e4.message));
-    ok(deconnexions === 4 && await vide() && BrowserWindow.getAllWindows().length === 0, 'échec après connexion (favori, service) : compte déconnecté quand même (' + deconnexions + ')');
+    ok(deconnexions === 6 && await vide() && BrowserWindow.getAllWindows().length === 0, 'échec après connexion (favori, service) : compte déconnecté quand même (' + deconnexions + ')');
     // 7. fenêtre visible (« Ouvrir MonDosimètre ») : déconnexion à la fermeture
     await ses.cookies.set({ url: process.env.DOSI_MD_BASE, name: 'auth', value: '1' });
     const wv = md.ouvrirVisible({ dossier, log, surFichier: () => {} });
     await new Promise(r => setTimeout(r, 2500));
     wv.close();
     await new Promise(r => setTimeout(r, 4500));
-    ok(deconnexions === 5 && wv.isDestroyed() && await vide(), 'fenêtre visible fermée : compte déconnecté, session effacée (' + deconnexions + ')');
+    ok(deconnexions === 7 && wv.isDestroyed() && await vide(), 'fenêtre visible fermée : compte déconnecté, session effacée (' + deconnexions + ')');
     // 8. session laissée sur le disque par une ancienne version : effacée au démarrage
     const anc = session.fromPartition(md.ANCIENNE_PARTITION);
     await anc.cookies.set({ url: process.env.DOSI_MD_BASE, name: 'auth', value: '1' });

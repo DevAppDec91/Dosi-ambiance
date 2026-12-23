@@ -1,10 +1,12 @@
 'use strict';
 /* Récupération automatique de l'extraction MonDosimètre (CEA Dosimétrie)
-   Une fenêtre Electron cachée (session séparée « persist:mondosimetre ») refait ce que fait l'opérateur :
+   Une fenêtre Electron cachée (session séparée, en mémoire seulement, effacée à la fin) refait ce que fait l'opérateur :
      1. connexion (adresse e-mail + mot de passe) sur /portail/account/login (nouvelle à chaque récupération) ;
      2. Exploitation des données → Générateur Excel (/portail/statistiques_m1legacy) ;
      3. favori (ex. « LPS annuel ») → Appliquer : choix des colonnes ;
      4. étape 2 : service (ex. E0001-36-15) et années de la période de port — le favori ne les garde pas ;
+        années : celle de la période affichée (écran de traitement), sinon l'année en cours, plus l'année précédente
+        de janvier à mars (périodes de décembre / 4e trimestre) ; une année pas encore proposée par le portail est ignorée ;
      5. étape 3 : Format XLSX → le téléchargement est intercepté et enregistré dans le dossier indiqué ;
      6. dans tous les cas (réussite, erreur, délai) : clic sur « Déconnexion », fenêtre détruite, session effacée.
    Le portail est une application Angular : les champs sont remplis en envoyant les événements « input »,
@@ -238,9 +240,12 @@ class Recuperation {
       const ann = await this.js(pageAnnees, { annees });
       await pause(600);
       const ann2 = await this.js(pageAnnees, { annees });
-      const ko = Object.entries(ann2).filter(([, v]) => v !== 'cochée');
+      // une année absente du portail (ex. nouvelle année en janvier, avant tout dosimètre) est ignorée ; il en faut au moins une cochée
+      const ko = Object.entries(ann2).filter(([, v]) => v === 'à revoir');
       if (ko.length) throw new Error('période de port : ' + ko.map(([y, v]) => y + ' ' + v).join(', '));
-      log('MonDosimètre : années ' + Object.keys(ann).join(', '));
+      const cochees = Object.keys(ann2).filter(y => ann2[y] === 'cochée'), absentes = Object.keys(ann2).filter(y => ann2[y] === 'absente');
+      if (!cochees.length) throw new Error('période de port : année(s) ' + absentes.join(', ') + ' absente(s) du portail');
+      log('MonDosimètre : années ' + cochees.join(', ') + (absentes.length ? ' (absente(s) du portail, ignorée(s) : ' + absentes.join(', ') + ')' : ''));
       // 5. export XLSX
       await this.attendre(async () => { const r = await this.js(pageEtape, { n: 3, libelle: 'export du fichier' }); await pause(800); return r && (await this.js(pageEtat)).etape === 3; }, 15000, 'étape 3 (export)');
       if (!await this.js(pageXlsx)) throw new Error('bouton « Format XLSX » introuvable');
