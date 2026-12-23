@@ -237,7 +237,7 @@ class Recuperation {
         log('MonDosimètre : service ' + r.libelle + (aff ? ' (' + aff + ')' : ''));
         await pause(800);
       }
-      const ann = await this.js(pageAnnees, { annees });
+      await this.js(pageAnnees, { annees });            // 1er passage : coche ; le 2e relit l'état
       await pause(600);
       const ann2 = await this.js(pageAnnees, { annees });
       // une année absente du portail (ex. nouvelle année en janvier, avant tout dosimètre) est ignorée ; il en faut au moins une cochée
