@@ -1,7 +1,7 @@
 {
   "name": "dosi-ambiance",
   "productName": "DOSI Ambiance",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Dosimétrie d'ambiance : traitement mensuel et trimestriel des extractions MonDosimètre (IRSN), calcul gamma / neutrons et fichier XML SARA",
   "main": "src/main/main.js",
   "author": {
